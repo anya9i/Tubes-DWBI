@@ -32,7 +32,7 @@ st.set_page_config(
     page_title="Executive Retail Overview & Churn Outlook",
     page_icon="📊",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="colapsed",
 )
 
 # ---------------------------------------------------------
