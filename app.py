@@ -45,21 +45,6 @@ st.set_page_config(
 # ---------------------------------------------------------
 st.markdown("""
 <style>
-/* Hide tombol Share */
-[data-testid="stShareButton"] {
-    display: none !important;
-}
-
-/* Hide toolbar bagian kanan atas */
-[data-testid="stToolbar"] {
-    display: none !important;
-}
-
-/* Hide menu utama Streamlit */
-#MainMenu {
-    visibility: hidden !important;
-}
-
     .stApp { background-color: #0b111e; color: #f8fafc; }
     .block-container {
         padding: 1.8rem 2.5rem 2.5rem 2.5rem;
