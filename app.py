@@ -420,14 +420,18 @@ with h_f2:
 with h_f3:
     sel_wil = st.selectbox("Wilayah", ["All"] + sorted(orders["klasifikasi_wilayah"].dropna().unique().tolist()))
 
-with st.sidebar:
-    st.subheader("Target KPI")
-    st.caption("Sesuaikan ambang batas target KPI.")
-    t_csat = st.slider("Customer Satisfaction Rate (%)", 50, 100, 80)
-    t_review = st.slider("Average Review Score", 1.0, 5.0, 4.2, 0.1)
-    t_ontime = st.slider("On-Time Delivery Rate (%)", 50, 100, 90)
-    t_repeat = st.slider("Repeat Purchase Rate (%)", 0, 30, 5)
-    t_churn = st.slider("Batas maks Churn Risk Rate (%)", 10, 80, 30)
+with st.expander("⚙️ Atur Target KPI (klik untuk menyesuaikan ambang batas)", expanded=False):
+    sc1, sc2, sc3, sc4, sc5 = st.columns(5)
+    with sc1:
+        t_csat = st.slider("CSAT (%)", 50, 100, 80)
+    with sc2:
+        t_review = st.slider("Avg Review", 1.0, 5.0, 4.2, 0.1)
+    with sc3:
+        t_ontime = st.slider("On-Time (%)", 50, 100, 90)
+    with sc4:
+        t_repeat = st.slider("Repeat (%)", 0, 30, 5)
+    with sc5:
+        t_churn = st.slider("Maks Churn (%)", 10, 80, 30)
 
 mask = pd.Series(True, index=orders.index)
 if sel_tahun != "All":
