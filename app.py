@@ -54,6 +54,30 @@ st.markdown("""
         display: none !important;
         visibility: hidden !important;
     }
+        /* Rapikan tampilan st.expander agar menyatu dengan kartu dashboard */
+    div[data-testid="stExpander"] {
+        background-color: #FFFFFF !important;
+        border: 1px solid #E2E8F0 !important;
+        border-radius: 10px !important;
+        box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04) !important;
+        margin-top: 0.35rem !important;
+        margin-bottom: 0.8rem !important;
+    }
+    div[data-testid="stExpander"] summary {
+        font-size: 0.82rem !important;
+        font-weight: 600 !important;
+        color: #1D4ED8 !important; /* Biru senada judul */
+        padding: 0.55rem 0.9rem !important;
+    }
+    div[data-testid="stExpander"] summary:hover {
+        color: #1E40AF !important;
+        background-color: #F8FAFC !important;
+        border-radius: 10px !important;
+    }
+    div[data-testid="stExpander"] svg {
+        fill: #1D4ED8 !important;
+    }
+
 
     /* Sembunyikan tombol Manage app di pojok kanan bawah (opsional) */
     [data-testid="manage-app-button"] {
@@ -420,7 +444,7 @@ with h_f2:
 with h_f3:
     sel_wil = st.selectbox("Wilayah", ["All"] + sorted(orders["klasifikasi_wilayah"].dropna().unique().tolist()))
 
-with st.expander("⚙️ Atur Target KPI (klik untuk menyesuaikan ambang batas)", expanded=False):
+with st.expander("Atur Target KPI", expanded=False):
     sc1, sc2, sc3, sc4, sc5 = st.columns(5)
     with sc1:
         t_csat = st.slider("CSAT (%)", 50, 100, 80)
