@@ -1,5 +1,6 @@
 from pathlib import Path
 
+import joblib
 import numpy as np
 import pandas as pd
 import plotly.express as px
@@ -11,10 +12,11 @@ import streamlit as st
 # ---------------------------------------------------------
 BASE_DIR = Path(__file__).parent
 FILE_DW = BASE_DIR / "dw_retail_olist.csv"
-FILE_CHURN = BASE_DIR / "hasil_prediksi_churn.csv"
+MODELS_DIR = BASE_DIR / "models"
+FILE_MODEL_CHURN = MODELS_DIR / "model_kpi5_churn.joblib"
+FILE_METRICS = MODELS_DIR / "metrics_summary.csv"
 
-# Isi sesuai model yang sebenarnya kamu pakai; hanya untuk label tampilan.
-MODEL_NAME = "Random Forest Classifier"
+MODEL_NAME = "Decision Tree Classifier (KPI 5)"
 CHURN_HORIZON = "180 hari"
 
 THRESHOLD_CHURN = 0.5        # batas probabilitas "Berisiko Churn"
@@ -22,8 +24,14 @@ THRESHOLD_HIGH = 0.7         # batas risiko "Tinggi"
 MIN_ORDERS_MONTH = 15        # bulan dengan pesanan lebih sedikit disembunyikan
 MIN_ORDERS_GROUP = 10        # kategori/state dengan pesanan lebih sedikit disembunyikan
 
-C_BLUE, C_ORANGE, C_GREEN = "#3b82f6", "#f97316", "#10b981"
-C_GRID, C_TEXT, C_MUTED = "#1e293b", "#94a3b8", "#64748b"
+# Palet Warna — Light Executive Theme (sesuai Modul W11)
+C_BLUE   = "#2563EB"         # Kinerja utama / tren / normal
+C_ORANGE = "#EA580C"         # Peringatan / di bawah target / risiko churn
+C_GREEN  = "#16A34A"         # Target tercapai
+C_RED    = "#991B1B"         # Aksen header khas modul
+C_GRID   = "#E2E8F0"         # Garis bantu halus
+C_TEXT   = "#334155"         # Teks utama grafik
+C_MUTED  = "#64748B"         # Teks sekunder / anotasi
 
 # ---------------------------------------------------------
 # 1. KONFIGURASI HALAMAN
@@ -33,84 +41,171 @@ st.set_page_config(
     page_icon="📊",
     layout="wide",
     initial_sidebar_state="collapsed",
-    menu_items={
-        "Get Help": None,
-        "Report a bug": None,
-        "About": None,
-    }
+    menu_items={"Get Help": None, "Report a bug": None, "About": None},
 )
 
 # ---------------------------------------------------------
-# 2. CSS
+# 2. CSS — CLEAN LIGHT EXECUTIVE DASHBOARD (Referensi Modul W11)
 # ---------------------------------------------------------
 st.markdown("""
 <style>
-    .stApp { background-color: #0b111e; color: #f8fafc; }
+    /* Background utama abu-abu sangat terang agar kartu putih menonjol */
+    .stApp {
+        background-color: #F4F6F9;
+        color: #1E293B;
+    }
     .block-container {
-        padding: 1.8rem 2.5rem 2.5rem 2.5rem;
+        padding: 1.5rem 2.2rem 2.2rem 2.2rem;
         max-width: 1500px;
     }
-    header[data-testid="stHeader"] { background-color: rgba(11, 17, 30, 0.8); }
-    section[data-testid="stSidebar"] { background-color: #0f172a; }
-    .dash-title {
-        font-size: 1.85rem; font-weight: 700; color: #ffffff;
-        margin-bottom: 0.15rem; letter-spacing: -0.02em;
+    header[data-testid="stHeader"] {
+        background-color: rgba(244, 246, 249, 0.85);
     }
-    .dash-subtitle { font-size: 0.85rem; color: #94a3b8; margin-bottom: 0.2rem; }
-    .dash-meta { font-size: 0.75rem; color: #64748b; margin-bottom: 0.5rem; }
+    section[data-testid="stSidebar"] {
+        background-color: #FFFFFF;
+        border-right: 1px solid #E2E8F0;
+    }
 
+    /* Header atas bergaya Dashboard Penjualan / Operasional */
+    .dash-title {
+        font-size: 1.75rem;
+        font-weight: 800;
+        color: #991B1B;
+        margin-bottom: 0.15rem;
+        letter-spacing: -0.02em;
+    }
+    .dash-subtitle {
+        font-size: 0.85rem;
+        color: #475569;
+        margin-bottom: 0.25rem;
+    }
+    .dash-meta {
+        font-size: 0.76rem;
+        color: #64748B;
+        background: #FFFFFF;
+        border: 1px solid #E2E8F0;
+        border-radius: 8px;
+        padding: 0.45rem 0.85rem;
+        display: inline-block;
+        margin-bottom: 0.8rem;
+    }
+
+    /* Kartu KPI putih bersih dengan aksen border kiri */
     .kpi-card {
-        background: #131c2e; border: 1px solid #243047; border-radius: 12px;
-        padding: 1.15rem 1.25rem; height: 100%;
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+        background: #FFFFFF;
+        border: 1px solid #E2E8F0;
+        border-left: 4px solid #2563EB;
+        border-radius: 12px;
+        padding: 1.05rem 1.2rem;
+        height: 100%;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
     }
     .kpi-card-achieved {
-        background: linear-gradient(145deg, #131c2e 55%, rgba(16, 185, 129, 0.14) 100%);
-        border: 1px solid rgba(16, 185, 129, 0.35);
+        border-left: 4px solid #16A34A;
+        background: linear-gradient(135deg, #FFFFFF 70%, #F0FDF4 100%);
     }
     .kpi-card-predictive {
-        background: linear-gradient(145deg, #131c2e 55%, rgba(59, 130, 246, 0.12) 100%);
-        border: 1px solid rgba(59, 130, 246, 0.35);
+        border-left: 4px solid #991B1B;
+        background: linear-gradient(135deg, #FFFFFF 70%, #FEF2F2 100%);
     }
-    .kpi-label { font-size: 0.8rem; color: #94a3b8; font-weight: 500; margin-bottom: 0.45rem; }
-    .kpi-value-row { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.45rem; }
-    .kpi-value { font-size: 1.65rem; font-weight: 700; color: #ffffff; line-height: 1.2; }
-    .kpi-note { font-size: 0.7rem; color: #64748b; margin-bottom: 0.5rem; min-height: 1.1rem; }
+    .kpi-label {
+        font-size: 0.78rem;
+        color: #64748B;
+        font-weight: 600;
+        margin-bottom: 0.35rem;
+    }
+    .kpi-value-row {
+        display: flex;
+        align-items: center;
+        gap: 0.45rem;
+        margin-bottom: 0.35rem;
+    }
+    .kpi-value {
+        font-size: 1.6rem;
+        font-weight: 800;
+        color: #0F172A;
+        line-height: 1.2;
+    }
+    .kpi-note {
+        font-size: 0.7rem;
+        color: #64748B;
+        margin-bottom: 0.45rem;
+        min-height: 1.05rem;
+    }
     .kpi-tag-model {
-        font-size: 0.65rem; background-color: #1e293b; color: #cbd5e1;
-        border: 1px solid #334155; padding: 0.15rem 0.45rem;
-        border-radius: 999px; font-weight: 500;
+        font-size: 0.64rem;
+        background-color: #FEF2F2;
+        color: #991B1B;
+        border: 1px solid #FECACA;
+        padding: 0.12rem 0.45rem;
+        border-radius: 999px;
+        font-weight: 600;
     }
     .kpi-footer {
-        font-size: 0.75rem; color: #94a3b8; display: flex;
-        align-items: center; flex-wrap: wrap; gap: 0.4rem;
+        font-size: 0.73rem;
+        color: #475569;
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 0.35rem;
     }
-    .badge-pass, .badge-fail, .badge-na {
-        padding: 0.12rem 0.5rem; border-radius: 999px;
-        font-size: 0.68rem; font-weight: 600;
-    }
-    .badge-pass { background: rgba(16,185,129,.15); color: #34d399; border: 1px solid rgba(16,185,129,.35); }
-    .badge-fail { background: rgba(239,68,68,.15); color: #f87171; border: 1px solid rgba(239,68,68,.35); }
-    .badge-na   { background: #1e293b; color: #94a3b8; border: 1px solid #334155; }
 
+    /* Badge Status Tercapai / Tidak Tercapai */
+    .badge-pass, .badge-fail, .badge-na {
+        padding: 0.12rem 0.5rem;
+        border-radius: 999px;
+        font-size: 0.67rem;
+        font-weight: 700;
+    }
+    .badge-pass { background: #DCFCE7; color: #15803D; border: 1px solid #86EFAC; }
+    .badge-fail { background: #FEE2E2; color: #B91C1C; border: 1px solid #FCA5A5; }
+    .badge-na   { background: #F1F5F9; color: #475569; border: 1px solid #CBD5E1; }
+
+    /* Container Kartu Chart */
     div[data-testid="stVerticalBlockBorderWrapper"] {
-        background-color: #131c2e !important;
-        border: 1px solid #243047 !important;
+        background-color: #FFFFFF !important;
+        border: 1px solid #E2E8F0 !important;
         border-radius: 12px !important;
-        padding: 1rem 1.15rem !important;
+        padding: 1rem 1.2rem !important;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04) !important;
     }
-    .card-title { font-size: 1rem; font-weight: 600; color: #f1f5f9; margin-bottom: 0.15rem; }
-    .card-subtitle { font-size: 0.76rem; color: #64748b; margin-bottom: 0.5rem; }
+    .card-title {
+        font-size: 0.98rem;
+        font-weight: 700;
+        color: #0F172A;
+        margin-bottom: 0.12rem;
+    }
+    .card-subtitle {
+        font-size: 0.75rem;
+        color: #64748B;
+        margin-bottom: 0.55rem;
+    }
+
+    /* Kotak Evaluasi Model */
     .model-box {
-        background-color: #0f172a; border: 1px solid #1e293b; border-radius: 10px;
-        padding: 0.9rem 1rem; font-size: 0.82rem; color: #cbd5e1; line-height: 1.75;
+        background-color: #F8FAFC;
+        border: 1px solid #E2E8F0;
+        border-radius: 10px;
+        padding: 0.85rem 1rem;
+        font-size: 0.82rem;
+        color: #334155;
+        line-height: 1.7;
     }
-    .model-box strong { color: #f8fafc; }
+    .model-box strong { color: #0F172A; }
+
+    /* Selectbox Filter */
     div[data-baseweb="select"] > div {
-        background-color: #131c2e !important; border-color: #243047 !important;
-        border-radius: 8px !important; font-size: 0.82rem !important;
+        background-color: #FFFFFF !important;
+        border-color: #CBD5E1 !important;
+        border-radius: 8px !important;
+        color: #0F172A !important;
+        font-size: 0.82rem !important;
     }
-    div[data-testid="stSelectbox"] label p { color: #94a3b8; font-size: 0.75rem; }
+    div[data-testid="stSelectbox"] label p {
+        color: #475569;
+        font-size: 0.75rem;
+        font-weight: 600;
+    }
 </style>
 """, unsafe_allow_html=True)
 
@@ -119,7 +214,6 @@ st.markdown("""
 # 3. HELPER
 # ---------------------------------------------------------
 def read_csv_flex(path: Path) -> pd.DataFrame:
-    """Baca CSV; jika delimiter bukan koma, deteksi otomatis."""
     df = pd.read_csv(path)
     if df.shape[1] == 1:
         df = pd.read_csv(path, sep=None, engine="python")
@@ -129,9 +223,11 @@ def read_csv_flex(path: Path) -> pd.DataFrame:
 
 def show_chart(fig, key):
     fig.update_layout(
-        paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-        font=dict(color=C_TEXT, size=11), margin=dict(l=10, r=10, t=10, b=10),
-        hoverlabel=dict(bgcolor="#0f172a", font_color="#f8fafc"),
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        font=dict(color=C_TEXT, size=11),
+        margin=dict(l=10, r=10, t=10, b=10),
+        hoverlabel=dict(bgcolor="#FFFFFF", font_color="#0F172A", bordercolor="#CBD5E1"),
     )
     cfg = {"displayModeBar": False}
     try:
@@ -184,21 +280,24 @@ def kpi_card(title, value, target_text, passed, note="", predictive=False, tag=N
 
 
 # ---------------------------------------------------------
-# 4. LOAD DATA
-#    Tabel fact berisi 1 baris per ITEM, jadi semua KPI dihitung di level ORDER.
+# 4. LOAD DATA & PREDIKSI LIVE DARI MODEL (.joblib)
 # ---------------------------------------------------------
-@st.cache_data(show_spinner="Memuat data...")
+@st.cache_data(show_spinner="Memuat data & model prediksi...")
 def load_data():
     items = read_csv_flex(FILE_DW)
-    churn = read_csv_flex(FILE_CHURN)
 
     items["tanggal"] = pd.to_datetime(items["tanggal"], errors="coerce")
     items["is_on_time"] = pd.to_numeric(items["is_on_time"], errors="coerce")
     items["total_pembayaran"] = pd.to_numeric(items["total_pembayaran"], errors="coerce").fillna(0)
-    # Di data warehouse, ulasan kosong tersimpan sebagai 0 -> harus jadi NaN.
     items["skor_ulasan"] = pd.to_numeric(items["skor_ulasan"], errors="coerce").replace(0, np.nan)
-    items["total_transaksi"] = pd.to_numeric(items.get("total_transaksi"), errors="coerce")
+    items.loc[(items["skor_ulasan"] < 1) | (items["skor_ulasan"] > 5), "skor_ulasan"] = np.nan
+    items["total_transaksi"] = pd.to_numeric(items.get("total_transaksi"), errors="coerce").fillna(1)
 
+    for c in ["state", "klasifikasi_wilayah", "kategori_produk", "order_status", "status_churn"]:
+        if c in items.columns:
+            items[c] = items[c].astype(str).str.strip().replace({"nan": "Unknown", "": "Unknown"})
+
+    # Level Order (untuk KPI 1, 2, 3)
     orders = items.groupby("order_id", as_index=False).agg(
         customer_unique_id=("customer_unique_id", "first"),
         tanggal=("tanggal", "min"),
@@ -215,26 +314,46 @@ def load_data():
         ["order_id", "kategori_produk"]
     )
 
-    # total_transaksi = jumlah order seumur hidup dari dim_pelanggan,
-    # lebih lengkap daripada menghitung order yang kebetulan ada di CSV.
+    # Level Pelanggan (untuk KPI 4 & KPI 5)
+    max_date = items["tanggal"].max()
     cust = items.groupby("customer_unique_id", as_index=False).agg(
         total_transaksi=("total_transaksi", "max"),
         order_terlihat=("order_id", "nunique"),
+        status_churn=("status_churn", "first"),
+        last_order=("tanggal", "max"),
+        monetary=("total_pembayaran", "sum"),
+        avg_review=("skor_ulasan", "mean"),
+        on_time_rate=("is_on_time", "mean"),
+        state=("state", "first"),
+        klasifikasi_wilayah=("klasifikasi_wilayah", "first"),
     )
+    cust["recency"] = (max_date - cust["last_order"]).dt.days.fillna(0)
     cust["is_repeat"] = cust[["total_transaksi", "order_terlihat"]].max(axis=1) > 1
+    cust["target_churn"] = cust["status_churn"].isin(["Churn", "At Risk"]).astype(int)
 
-    for col in ["probabilitas_churn", "recency", "monetary", "avg_review", "target_churn"]:
-        if col in churn.columns:
-            churn[col] = pd.to_numeric(churn[col], errors="coerce")
-    return orders, order_cat, cust, churn
+    # Prediksi live KPI 5 menggunakan model_kpi5_churn.joblib (jika tersedia)
+    churn_df = cust.copy()
+    if FILE_MODEL_CHURN.exists():
+        pipe_churn = joblib.load(FILE_MODEL_CHURN)
+        X_churn = churn_df[["monetary", "avg_review", "on_time_rate", "total_transaksi", "state", "klasifikasi_wilayah"]]
+        probs = pipe_churn.predict_proba(X_churn)[:, 1]
+        churn_df["probabilitas_churn"] = probs
+        churn_df["status_churn_prediksi"] = np.where(probs >= THRESHOLD_CHURN, "Berisiko Churn", "Loyal")
+    else:
+        churn_df["probabilitas_churn"] = churn_df["target_churn"].astype(float)
+        churn_df["status_churn_prediksi"] = np.where(
+            churn_df["target_churn"] == 1, "Berisiko Churn", "Loyal"
+        )
+
+    metrics_df = read_csv_flex(FILE_METRICS) if FILE_METRICS.exists() else pd.DataFrame()
+    return orders, order_cat, cust, churn_df, metrics_df
 
 
-missing = [p.name for p in (FILE_DW, FILE_CHURN) if not p.exists()]
-if missing:
-    st.error(f"File tidak ditemukan di folder yang sama dengan app.py: {', '.join(missing)}")
+if not FILE_DW.exists():
+    st.error(f"File tidak ditemukan di folder yang sama dengan app.py: {FILE_DW.name}")
     st.stop()
 
-orders, order_cat, cust, churn = load_data()
+orders, order_cat, cust, churn, metrics_df = load_data()
 
 # ---------------------------------------------------------
 # 5. HEADER & FILTER
@@ -257,7 +376,7 @@ with h_f3:
 
 with st.sidebar:
     st.subheader("Target KPI")
-    st.caption("Nilai awal hanya contoh. Sesuaikan dengan target kompetisi atau bisnis.")
+    st.caption("Sesuaikan ambang batas target KPI.")
     t_csat = st.slider("Customer Satisfaction Rate (%)", 50, 100, 80)
     t_review = st.slider("Average Review Score", 1.0, 5.0, 4.2, 0.1)
     t_ontime = st.slider("On-Time Delivery Rate (%)", 50, 100, 90)
@@ -291,7 +410,7 @@ st.markdown(
 )
 
 # ---------------------------------------------------------
-# 6. BARIS 1: 5 KPI (sesuai slide KPI Utama)
+# 6. BARIS 1: 5 KPI
 # ---------------------------------------------------------
 v_csat = (reviewed["skor_ulasan"] >= 4).mean() * 100 if len(reviewed) else np.nan
 v_review = reviewed["skor_ulasan"].mean() if len(reviewed) else np.nan
@@ -317,7 +436,7 @@ with k3:
 with k4:
     st.markdown(kpi_card("KPI 4: Repeat Purchase Rate", fmt(v_repeat, "{:.1f}%"),
                          f"≥ {t_repeat}%", None if pd.isna(v_repeat) else v_repeat >= t_repeat,
-                         "Pelanggan unik dengan lebih dari 1 pesanan"), unsafe_allow_html=True)
+                         "Pelanggan unik dengan total_transaksi > 1"), unsafe_allow_html=True)
 with k5:
     st.markdown(kpi_card(f"KPI 5: Churn Risk Rate ({CHURN_HORIZON})", fmt(v_churn, "{:.1f}%"),
                          f"< {t_churn}%", None if pd.isna(v_churn) else v_churn < t_churn,
@@ -333,7 +452,7 @@ r2l, r2r = st.columns([1.5, 1])
 
 with r2l:
     with card("Tren Bulanan: Customer Satisfaction & On-Time Delivery",
-              f"Bulan dengan kurang dari {MIN_ORDERS_MONTH} pesanan disembunyikan agar tidak menyesatkan"):
+              f"Bulan dengan kurang dari {MIN_ORDERS_MONTH} pesanan disembunyikan"):
         to_month = lambda d: d["tanggal"].dt.to_period("M").dt.to_timestamp()
         csat_m = (reviewed.assign(month=to_month(reviewed), ok=(reviewed["skor_ulasan"] >= 4).astype(float))
                   .groupby("month").agg(v=("ok", "mean"), n=("ok", "size")).reset_index())
@@ -397,7 +516,7 @@ with r3l:
                 x=s["rate"], y=s["state"], mode="markers+text", customdata=s["n"],
                 marker=dict(size=14, color=[C_ORANGE if r < t_ontime else C_BLUE for r in s["rate"]]),
                 text=[f"{r:.1f}%" for r in s["rate"]], textposition="middle right",
-                textfont=dict(color="#cbd5e1"),
+                textfont=dict(color=C_TEXT),
                 hovertemplate="%{y}: %{x:.1f}% (n=%{customdata})<extra></extra>"))
             fig.add_vline(x=t_ontime, line=dict(color=C_MUTED, width=1, dash="dash"))
             lo = max(0, float(s["rate"].min()) - 8)
@@ -457,8 +576,8 @@ with r4l:
 
 with r4r:
     with card("Recency vs Monetary per Pelanggan",
-              "Sumbu monetary berskala log; fokus pada pelanggan oranye di kanan-atas (berisiko dan bernilai tinggi)"):
-        if len(churn_f) and {"recency", "monetary"} <= set(churn_f.columns):
+              "Sumbu monetary berskala log; fokus pada pelanggan oranye di kanan-atas"):
+        if len(churn_f):
             pts = churn_f[churn_f["monetary"] > 0]
             pts = pts.sample(min(len(pts), 2500), random_state=1)
             pts = pts.assign(prob=(pts["probabilitas_churn"] * 100).round(0))
@@ -474,12 +593,12 @@ with r4r:
             fig.update_yaxes(gridcolor=C_GRID, zeroline=False)
             show_chart(fig, "scatter")
         else:
-            st.info("Kolom recency/monetary tidak tersedia pada file prediksi.")
+            st.info("Tidak ada data pelanggan untuk filter ini.")
 
 st.markdown("<div style='height:1.1rem'></div>", unsafe_allow_html=True)
 
 # ---------------------------------------------------------
-# 10. BARIS 5: DAFTAR RISIKO & EVALUASI MODEL
+# 10. BARIS 5: DAFTAR RISIKO & EVALUASI MODEL (dari metrics_summary.csv)
 # ---------------------------------------------------------
 r5l, r5r = st.columns([1.3, 1])
 
@@ -517,37 +636,32 @@ with r5l:
             st.info("Tidak ada data prediksi untuk filter ini.")
 
 with r5r:
-    with card("Evaluasi Model", "Dihitung dari seluruh file hasil prediksi, tidak terpengaruh filter"):
-        need = {"target_churn", "status_churn_prediksi"}
-        if need <= set(churn.columns):
+    with card("Evaluasi Model (Hasil Colab 80:20)", "Dibaca langsung dari models/metrics_summary.csv"):
+        if not metrics_df.empty:
+            show_table(metrics_df, "metrics_tbl", height=230)
+        else:
+            st.info("File `models/metrics_summary.csv` belum ditemukan. Letakkan di folder `models/`.")
+
+        # Confusion Matrix KPI 5 dengan colorscale tema terang
+        if len(churn):
             y = churn["target_churn"].astype(int)
             p = (churn["status_churn_prediksi"] == "Berisiko Churn").astype(int)
             tp, tn = int(((y == 1) & (p == 1)).sum()), int(((y == 0) & (p == 0)).sum())
             fp, fn = int(((y == 0) & (p == 1)).sum()), int(((y == 1) & (p == 0)).sum())
-            div = lambda a, b: a / b if b else 0.0
-            acc, prec = div(tp + tn, len(y)), div(tp, tp + fp)
-            rec = div(tp, tp + fn)
-            f1 = div(2 * prec * rec, prec + rec)
 
             fig = go.Figure(go.Heatmap(
-                z=[[fn, tp], [tn, fp]], x=["Prediksi Loyal", "Prediksi Berisiko"],
-                y=["Aktual Churn", "Aktual Loyal"], colorscale=[[0, "#0f172a"], [1, C_BLUE]],
-                showscale=False, text=[[fn, tp], [tn, fp]], texttemplate="%{text}",
-                textfont=dict(size=15, color="#f8fafc"), xgap=3, ygap=3,
-                hovertemplate="%{y} / %{x}: %{z}<extra></extra>"))
-            fig.update_layout(height=190)
+                z=[[fn, tp], [tn, fp]],
+                x=["Prediksi Loyal", "Prediksi Berisiko"],
+                y=["Aktual Churn", "Aktual Loyal"],
+                colorscale=[[0, "#EFF6FF"], [1, C_BLUE]],
+                showscale=False,
+                text=[[fn, tp], [tn, fp]],
+                texttemplate="%{text}",
+                textfont=dict(size=14, color="#0F172A"),
+                xgap=3, ygap=3,
+                hovertemplate="%{y} / %{x}: %{z}<extra></extra>"
+            ))
+            fig.update_layout(height=155)
             fig.update_yaxes(autorange="reversed", showgrid=False)
             fig.update_xaxes(showgrid=False)
             show_chart(fig, "cm")
-
-            st.markdown(f"""
-            <div class="model-box">
-                <strong>Model:</strong> {MODEL_NAME} &nbsp;|&nbsp; <strong>Horizon:</strong> {CHURN_HORIZON}<br>
-                <strong>Accuracy:</strong> <code>{acc:.1%}</code> &nbsp;|&nbsp; <strong>Precision:</strong> <code>{prec:.1%}</code><br>
-                <strong>Recall:</strong> <code>{rec:.1%}</code> &nbsp;|&nbsp; <strong>F1-Score:</strong> <code>{f1:.1%}</code><br>
-                <span style="color:#64748b;font-size:0.72rem">n = {len(y):,} pelanggan. Jika file ini memuat data latih,
-                angka bisa lebih optimistis daripada kinerja pada data uji.</span>
-            </div>
-            """, unsafe_allow_html=True)
-        else:
-            st.info("Kolom target_churn dan status_churn_prediksi diperlukan untuk menghitung metrik model.")
