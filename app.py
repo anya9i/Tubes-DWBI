@@ -24,11 +24,11 @@ THRESHOLD_HIGH = 0.7         # batas risiko "Tinggi"
 MIN_ORDERS_MONTH = 15        # bulan dengan pesanan lebih sedikit disembunyikan
 MIN_ORDERS_GROUP = 10        # kategori/state dengan pesanan lebih sedikit disembunyikan
 
-# Palet Warna — Light Executive Theme (sesuai Modul W11)
+# Palet Warna — Clean Light Theme
 C_BLUE   = "#2563EB"         # Kinerja utama / tren / normal
 C_ORANGE = "#EA580C"         # Peringatan / di bawah target / risiko churn
 C_GREEN  = "#16A34A"         # Target tercapai
-C_RED    = "#991B1B"         # Aksen header khas modul
+C_RED    = "#991B1B"         # Aksen header
 C_GRID   = "#E2E8F0"         # Garis bantu halus
 C_TEXT   = "#334155"         # Teks utama grafik
 C_MUTED  = "#64748B"         # Teks sekunder / anotasi
@@ -37,7 +37,7 @@ C_MUTED  = "#64748B"         # Teks sekunder / anotasi
 # 1. KONFIGURASI HALAMAN
 # ---------------------------------------------------------
 st.set_page_config(
-    page_title="Executive Retail Overview & Churn Outlook",
+    page_title="Olist Retail Performance & Churn Dashboard",
     page_icon="📊",
     layout="wide",
     initial_sidebar_state="collapsed",
@@ -45,17 +45,16 @@ st.set_page_config(
 )
 
 # ---------------------------------------------------------
-# 2. CSS — CLEAN LIGHT EXECUTIVE DASHBOARD (Referensi Modul W11)
+# 2. CSS — CLEAN LIGHT DASHBOARD UI
 # ---------------------------------------------------------
 st.markdown("""
 <style>
-    /* Background utama abu-abu sangat terang agar kartu putih menonjol */
     .stApp {
         background-color: #F4F6F9;
         color: #1E293B;
     }
     .block-container {
-        padding: 1.5rem 2.2rem 2.2rem 2.2rem;
+        padding: 1.6rem 2.2rem 2.4rem 2.2rem;
         max-width: 1500px;
     }
     header[data-testid="stHeader"] {
@@ -66,37 +65,36 @@ st.markdown("""
         border-right: 1px solid #E2E8F0;
     }
 
-    /* Header atas bergaya Dashboard Penjualan / Operasional */
     .dash-title {
         font-size: 1.75rem;
         font-weight: 800;
         color: #991B1B;
-        margin-bottom: 0.15rem;
+        margin-bottom: 0.2rem;
         letter-spacing: -0.02em;
+        line-height: 1.25;
     }
     .dash-subtitle {
-        font-size: 0.85rem;
+        font-size: 0.86rem;
         color: #475569;
-        margin-bottom: 0.25rem;
+        margin-bottom: 0.35rem;
     }
     .dash-meta {
-        font-size: 0.76rem;
+        font-size: 0.77rem;
         color: #64748B;
         background: #FFFFFF;
         border: 1px solid #E2E8F0;
         border-radius: 8px;
-        padding: 0.45rem 0.85rem;
+        padding: 0.45rem 0.9rem;
         display: inline-block;
-        margin-bottom: 0.8rem;
+        margin-bottom: 0.85rem;
     }
 
-    /* Kartu KPI putih bersih dengan aksen border kiri */
     .kpi-card {
         background: #FFFFFF;
         border: 1px solid #E2E8F0;
         border-left: 4px solid #2563EB;
         border-radius: 12px;
-        padding: 1.05rem 1.2rem;
+        padding: 1.05rem 1.15rem;
         height: 100%;
         box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
     }
@@ -113,24 +111,27 @@ st.markdown("""
         color: #64748B;
         font-weight: 600;
         margin-bottom: 0.35rem;
+        line-height: 1.3;
     }
     .kpi-value-row {
         display: flex;
         align-items: center;
+        flex-wrap: wrap;
         gap: 0.45rem;
         margin-bottom: 0.35rem;
     }
     .kpi-value {
-        font-size: 1.6rem;
+        font-size: 1.55rem;
         font-weight: 800;
         color: #0F172A;
         line-height: 1.2;
     }
     .kpi-note {
-        font-size: 0.7rem;
+        font-size: 0.71rem;
         color: #64748B;
         margin-bottom: 0.45rem;
-        min-height: 1.05rem;
+        min-height: 1.8rem;
+        line-height: 1.35;
     }
     .kpi-tag-model {
         font-size: 0.64rem;
@@ -150,7 +151,6 @@ st.markdown("""
         gap: 0.35rem;
     }
 
-    /* Badge Status Tercapai / Tidak Tercapai */
     .badge-pass, .badge-fail, .badge-na {
         padding: 0.12rem 0.5rem;
         border-radius: 999px;
@@ -161,19 +161,18 @@ st.markdown("""
     .badge-fail { background: #FEE2E2; color: #B91C1C; border: 1px solid #FCA5A5; }
     .badge-na   { background: #F1F5F9; color: #475569; border: 1px solid #CBD5E1; }
 
-    /* Container Kartu Chart */
     div[data-testid="stVerticalBlockBorderWrapper"] {
         background-color: #FFFFFF !important;
         border: 1px solid #E2E8F0 !important;
         border-radius: 12px !important;
-        padding: 1rem 1.2rem !important;
+        padding: 1rem 1.2rem 1.15rem 1.2rem !important;
         box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04) !important;
     }
     .card-title {
         font-size: 0.98rem;
         font-weight: 700;
         color: #0F172A;
-        margin-bottom: 0.12rem;
+        margin-bottom: 0.15rem;
     }
     .card-subtitle {
         font-size: 0.75rem;
@@ -181,19 +180,6 @@ st.markdown("""
         margin-bottom: 0.55rem;
     }
 
-    /* Kotak Evaluasi Model */
-    .model-box {
-        background-color: #F8FAFC;
-        border: 1px solid #E2E8F0;
-        border-radius: 10px;
-        padding: 0.85rem 1rem;
-        font-size: 0.82rem;
-        color: #334155;
-        line-height: 1.7;
-    }
-    .model-box strong { color: #0F172A; }
-
-    /* Selectbox Filter */
     div[data-baseweb="select"] > div {
         background-color: #FFFFFF !important;
         border-color: #CBD5E1 !important;
@@ -222,13 +208,16 @@ def read_csv_flex(path: Path) -> pd.DataFrame:
 
 
 def show_chart(fig, key):
+    # Margin diperluas & automargin=True agar label sumbu dan teks luar bar tidak terpotong
     fig.update_layout(
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
         font=dict(color=C_TEXT, size=11),
-        margin=dict(l=10, r=10, t=10, b=10),
+        margin=dict(l=18, r=24, t=24, b=45),
         hoverlabel=dict(bgcolor="#FFFFFF", font_color="#0F172A", bordercolor="#CBD5E1"),
     )
+    fig.update_xaxes(automargin=True)
+    fig.update_yaxes(automargin=True)
     cfg = {"displayModeBar": False}
     try:
         st.plotly_chart(fig, width="stretch", theme=None, key=key, config=cfg)
@@ -360,9 +349,9 @@ orders, order_cat, cust, churn, metrics_df = load_data()
 # ---------------------------------------------------------
 h_left, h_f1, h_f2, h_f3 = st.columns([3.2, 1, 1, 1.1])
 with h_left:
-    st.markdown('<div class="dash-title">Executive Retail Overview & Churn Outlook</div>', unsafe_allow_html=True)
+    st.markdown('<div class="dash-title">Olist Retail Performance & Churn Dashboard</div>', unsafe_allow_html=True)
     st.markdown(
-        f'<div class="dash-subtitle">DWBI Pekan 12 — Data Warehouse (<code>dw_retail_olist</code>) '
+        f'<div class="dash-subtitle">Data Warehouse (<code>dw_retail_olist</code>) '
         f'& Predictive Analytics (<code>{MODEL_NAME}</code>)</div>',
         unsafe_allow_html=True,
     )
@@ -472,7 +461,7 @@ with r2l:
             fig.add_hline(y=t_ontime, line=dict(color=C_MUTED, width=1, dash="dash"),
                           annotation_text=f"Target on-time {t_ontime}%", annotation_font_color=C_MUTED,
                           annotation_position="bottom right")
-            fig.update_layout(height=300, legend=dict(orientation="h", y=1.08, x=1, xanchor="right"))
+            fig.update_layout(height=320, legend=dict(orientation="h", y=1.1, x=1, xanchor="right"))
             fig.update_xaxes(showgrid=False, linecolor=C_GRID)
             fig.update_yaxes(gridcolor=C_GRID, zeroline=False, ticksuffix="%")
             show_chart(fig, "trend")
@@ -486,14 +475,14 @@ with r2r:
         if len(g):
             g["label"] = g["is_on_time"].map({1: "Tepat waktu", 0: "Terlambat"})
             fig = go.Figure(go.Bar(
-                x=g["label"], y=g["avg"], width=0.45,
+                x=g["label"], y=g["avg"], width=0.42,
                 marker_color=[C_BLUE if v == 1 else C_ORANGE for v in g["is_on_time"]],
                 text=[f"{a:.2f}<br><span style='font-size:10px'>n={n}</span>" for a, n in zip(g["avg"], g["n"])],
                 textposition="outside", cliponaxis=False,
                 hovertemplate="%{x}: %{y:.2f}<extra></extra>"))
-            fig.update_layout(height=300)
-            fig.update_xaxes(showgrid=False, linecolor=C_GRID)
-            fig.update_yaxes(range=[0, 5.6], gridcolor=C_GRID, zeroline=False)
+            fig.update_layout(height=320)
+            fig.update_xaxes(showgrid=False, linecolor=C_GRID, tickfont=dict(size=12, color=C_TEXT))
+            fig.update_yaxes(range=[0, 5.8], gridcolor=C_GRID, zeroline=False)
             show_chart(fig, "ontime_vs_review")
         else:
             st.info("Belum ada pesanan delivered berulasan pada filter ini.")
@@ -520,8 +509,8 @@ with r3l:
                 hovertemplate="%{y}: %{x:.1f}% (n=%{customdata})<extra></extra>"))
             fig.add_vline(x=t_ontime, line=dict(color=C_MUTED, width=1, dash="dash"))
             lo = max(0, float(s["rate"].min()) - 8)
-            fig.update_layout(height=300)
-            fig.update_xaxes(range=[lo, 104], gridcolor=C_GRID, zeroline=False, ticksuffix="%")
+            fig.update_layout(height=320)
+            fig.update_xaxes(range=[lo, 108], gridcolor=C_GRID, zeroline=False, ticksuffix="%")
             fig.update_yaxes(showgrid=False, type="category")
             show_chart(fig, "state")
         else:
@@ -542,8 +531,8 @@ with r3r:
                 text=[f"{a:.2f}" for a in cat["avg"]], textposition="outside", cliponaxis=False,
                 hovertemplate="%{y}: %{x:.2f} (n=%{customdata})<extra></extra>"))
             fig.add_vline(x=t_review, line=dict(color=C_MUTED, width=1, dash="dash"))
-            fig.update_layout(height=300)
-            fig.update_xaxes(range=[0, 5.4], gridcolor=C_GRID, zeroline=False)
+            fig.update_layout(height=320)
+            fig.update_xaxes(range=[0, 5.5], gridcolor=C_GRID, zeroline=False)
             fig.update_yaxes(showgrid=False)
             show_chart(fig, "kategori")
         else:
@@ -566,8 +555,8 @@ with r4l:
                 fig.add_trace(go.Histogram(x=sub["probabilitas_churn"], name=status, marker_color=color,
                                            xbins=dict(start=0, end=1, size=0.05)))
             fig.add_vline(x=THRESHOLD_CHURN, line=dict(color=C_MUTED, width=1, dash="dash"))
-            fig.update_layout(height=300, barmode="stack", bargap=0.05,
-                              legend=dict(orientation="h", y=1.08, x=1, xanchor="right"))
+            fig.update_layout(height=320, barmode="stack", bargap=0.05,
+                              legend=dict(orientation="h", y=1.1, x=1, xanchor="right"))
             fig.update_xaxes(range=[0, 1], showgrid=False, linecolor=C_GRID, title="Probabilitas churn")
             fig.update_yaxes(gridcolor=C_GRID, zeroline=False, title="Pelanggan")
             show_chart(fig, "hist")
@@ -588,7 +577,7 @@ with r4r:
                              labels={"recency": "Recency (hari)", "monetary": "Monetary (R$)",
                                      "prob": "Prob. churn (%)"})
             fig.update_traces(marker=dict(size=6))
-            fig.update_layout(height=300, legend=dict(title=None, orientation="h", y=1.08, x=1, xanchor="right"))
+            fig.update_layout(height=320, legend=dict(title=None, orientation="h", y=1.1, x=1, xanchor="right"))
             fig.update_xaxes(gridcolor=C_GRID, zeroline=False)
             fig.update_yaxes(gridcolor=C_GRID, zeroline=False)
             show_chart(fig, "scatter")
@@ -636,13 +625,13 @@ with r5l:
             st.info("Tidak ada data prediksi untuk filter ini.")
 
 with r5r:
-    with card("Evaluasi Model (Hasil Colab 80:20)", "Dibaca langsung dari models/metrics_summary.csv"):
+    with card("Evaluasi Model (Split 80:20)", "Dibaca langsung dari models/metrics_summary.csv"):
         if not metrics_df.empty:
-            show_table(metrics_df, "metrics_tbl", height=230)
+            show_table(metrics_df, "metrics_tbl", height=225)
         else:
             st.info("File `models/metrics_summary.csv` belum ditemukan. Letakkan di folder `models/`.")
 
-        # Confusion Matrix KPI 5 dengan colorscale tema terang
+        # Confusion Matrix KPI 5
         if len(churn):
             y = churn["target_churn"].astype(int)
             p = (churn["status_churn_prediksi"] == "Berisiko Churn").astype(int)
@@ -661,7 +650,7 @@ with r5r:
                 xgap=3, ygap=3,
                 hovertemplate="%{y} / %{x}: %{z}<extra></extra>"
             ))
-            fig.update_layout(height=155)
+            fig.update_layout(height=180)
             fig.update_yaxes(autorange="reversed", showgrid=False)
             fig.update_xaxes(showgrid=False)
             show_chart(fig, "cm")
