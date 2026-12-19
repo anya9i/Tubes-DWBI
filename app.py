@@ -49,6 +49,46 @@ st.set_page_config(
 # ---------------------------------------------------------
 st.markdown("""
 <style>
+    /* Paksa semua teks di sidebar (judul, caption, label slider) jadi gelap */
+    section[data-testid="stSidebar"] h1,
+    section[data-testid="stSidebar"] h2,
+    section[data-testid="stSidebar"] h3,
+    section[data-testid="stSidebar"] p,
+    section[data-testid="stSidebar"] label,
+    section[data-testid="stSidebar"] span,
+    section[data-testid="stSidebar"] div[data-testid="stCaptionContainer"] {
+        color: #1E293B !important;
+    }
+
+    /* Perbaiki tampilan kotak filter (Tahun, State, Wilayah) agar ikut terang */
+    div[data-baseweb="select"] > div {
+        background-color: #FFFFFF !important;
+        border-color: #CBD5E1 !important;
+        color: #0F172A !important;
+    }
+    div[data-baseweb="select"] span,
+    div[data-baseweb="select"] div,
+    div[data-baseweb="select"] svg {
+        color: #0F172A !important;
+        fill: #0F172A !important;
+    }
+
+    /* Perbaiki label kecil di atas filter */
+    div[data-testid="stSelectbox"] label p {
+        color: #475569 !important;
+        font-size: 0.78rem !important;
+        font-weight: 600 !important;
+    }
+
+    /* Perbaiki warna background inline code di subtitle agar tidak hitam */
+    .dash-subtitle code {
+        background-color: #F1F5F9 !important;
+        color: #991B1B !important;
+        padding: 0.12rem 0.38rem;
+        border-radius: 5px;
+        font-size: 0.8rem;
+    }
+
     .stApp {
         background-color: #F4F6F9;
         color: #1E293B;
@@ -65,14 +105,15 @@ st.markdown("""
         border-right: 1px solid #E2E8F0;
     }
 
-    .dash-title {
+        .dash-title {
         font-size: 1.75rem;
         font-weight: 800;
-        color: #991B1B;
+        color: #1D4ED8;   /* Biru (atau #2563EB biar senada dengan warna grafik) */
         margin-bottom: 0.2rem;
         letter-spacing: -0.02em;
         line-height: 1.25;
     }
+
     .dash-subtitle {
         font-size: 0.86rem;
         color: #475569;
