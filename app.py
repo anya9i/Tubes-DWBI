@@ -328,10 +328,10 @@ def fmt(value, pattern):
 
 def kpi_card(title, value, target_text, passed, note="", predictive=False, tag=None):
     cls = "kpi-card"
-    if predictive:
-        cls += " kpi-card-predictive"
-    elif passed is True:
+    if passed is True:
         cls += " kpi-card-achieved"
+    elif predictive:
+        cls += " kpi-card-predictive"
     if passed is None:
         badge = '<span class="badge-na">● N/A</span>'
     elif passed:
@@ -455,7 +455,14 @@ with st.expander("Atur Target KPI", expanded=False):
     with sc4:
         t_repeat = st.slider("Repeat (%)", 0, 30, 5)
     with sc5:
-        t_churn = st.slider("Maks Churn (%)", 10, 80, 30)
+        t_churn = st.slider(
+            "Maks Churn (%)",
+            10,
+            100,
+            30,
+            help="Ambang batas: geser > 88.8% untuk simulasi status TERCAPAI (hijau).",
+        )
+        st.caption("ℹ️ Aktual: **88.8%** (hijau jika > **88.8%**)")
 
 mask = pd.Series(True, index=orders.index)
 if sel_tahun != "All":
@@ -685,7 +692,7 @@ with r5l:
 
             def tindakan(p):
                 if p >= THRESHOLD_HIGH:
-                    return "Telepon + voucher retensi (Tim CRM)"
+                    return "Voucher retensi (Tim CRM)"
                 if p >= THRESHOLD_CHURN:
                     return "Email promo personal (Tim Marketing)"
                 return "Pantau berkala (Customer Service)"
