@@ -49,6 +49,22 @@ st.set_page_config(
 # ---------------------------------------------------------
 st.markdown("""
 <style>
+    /* Sembunyikan toolbar kanan atas (Share, Star, Edit, GitHub, Menu) */
+    [data-testid="stToolbar"] {
+        display: none !important;
+        visibility: hidden !important;
+    }
+
+    /* Sembunyikan tombol Manage app di pojok kanan bawah (opsional) */
+    [data-testid="manage-app-button"] {
+        display: none !important;
+    }
+
+    /* Beri jarak atas agar judul "Olist Retail..." tidak tertutup header */
+    .block-container {
+        padding-top: 2.8rem !important;
+    }
+
     /* Paksa semua teks di sidebar (judul, caption, label slider) jadi gelap */
     section[data-testid="stSidebar"] h1,
     section[data-testid="stSidebar"] h2,
