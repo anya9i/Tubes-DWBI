@@ -466,6 +466,16 @@ with st.expander("Atur Target KPI", expanded=False):
             help="Ambang batas: geser ≤ 4.08 (4.05 atau 4.00) untuk simulasi status TERCAPAI (hijau).",
         )
         st.caption("ℹ️ Aktual: **4.08** (hijau jika ≤ **4.08**)")
+    
+    with sc3:
+        t_ontime = st.slider(
+            "Min On-Time (%)",
+            50,
+            100,
+            90,
+            help="Target minimal ketepatan waktu pengiriman.",
+        )
+        st.caption("ℹ️ Aktual: **93.4%** (sudah tercapai)")
 
     with sc4:
         t_repeat = st.slider(
