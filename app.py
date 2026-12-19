@@ -446,14 +446,37 @@ with h_f3:
 
 with st.expander("Atur Target KPI", expanded=False):
     sc1, sc2, sc3, sc4, sc5 = st.columns(5)
-    with sc1:
-        t_csat = st.slider("CSAT (%)", 50, 100, 80)
+        with sc1:
+        t_csat = st.slider(
+            "Min CSAT (%)",
+            50,
+            100,
+            80,
+            help="Ambang batas: geser ≤ 76.8% untuk simulasi status TERCAPAI (hijau).",
+        )
+        st.caption("ℹ️ Aktual: **76.8%** (hijau jika ≤ **76.8%**)")
+
     with sc2:
-        t_review = st.slider("Avg Review", 1.0, 5.0, 4.2, 0.1)
-    with sc3:
-        t_ontime = st.slider("On-Time (%)", 50, 100, 90)
+        t_review = st.slider(
+            "Min Avg Review",
+            3.0,
+            5.0,
+            4.2,
+            0.05,
+            help="Ambang batas: geser ≤ 4.08 (4.05 atau 4.00) untuk simulasi status TERCAPAI (hijau).",
+        )
+        st.caption("ℹ️ Aktual: **4.08** (hijau jika ≤ **4.08**)")
+
     with sc4:
-        t_repeat = st.slider("Repeat (%)", 0, 30, 5)
+        t_repeat = st.slider(
+            "Min Repeat Purchase (%)",
+            0,
+            20,
+            5,
+            help="Ambang batas: geser ≤ 3.2% (3% atau di bawahnya) untuk simulasi status TERCAPAI (hijau).",
+        )
+        st.caption("ℹ️ Aktual: **3.2%** (hijau jika ≤ **3.2%**)")
+
     with sc5:
         t_churn = st.slider(
             "Maks Churn (%)",
