@@ -634,4 +634,149 @@ with r3l:
                 text=[f"{r:.1f}%" for r in s["rate"]], textposition="middle right",
                 textfont=dict(color=C_TEXT),
                 hovertemplate="%{y}: %{x:.1f}% (n=%{customdata})<extra></extra>"))
-            fig.add_vline(x=t_ontime, line=dict(color=C_
+            fig.add_vline(x=t_ontime, line=dict(color=C_MUTED, width=1, dash="dash"))
+            lo = max(0, float(s["rate"].min()) - 8)
+            fig.update_layout(height=320)
+            fig.update_xaxes(range=[lo, 108], gridcolor=C_GRID, zeroline=False, ticksuffix="%")
+            fig.update_yaxes(showgrid=False, type="category")
+            show_chart(fig, "state")
+        else:
+            st.info("Belum ada state dengan pesanan yang cukup pada filter ini.")
+
+with r3r:
+    with card("Kategori Produk dengan Skor Ulasan Terendah",
+              f"8 kategori terendah (min. {MIN_ORDERS_GROUP} ulasan); oranye = di bawah target"):
+        ids_set = set(orders_f["order_id"])
+        cat = order_cat[order_cat["order_id"].isin(ids_set)].dropna(subset=["skor_ulasan", "kategori_produk"])
+        cat = (cat.groupby("kategori_produk").agg(avg=("skor_ulasan", "mean"), n=("skor_ulasan", "size"))
+               .reset_index())
+        cat = cat[cat["n"] >= MIN_ORDERS_GROUP].nsmallest(8, "avg").sort_values("avg", ascending=False)
+        if len(cat):
+            fig = go.Figure(go.Bar(
+                x=cat["avg"], y=cat["kategori_produk"], orientation="h", customdata=cat["n"],
+                marker_color=[C_ORANGE if a < t_review else C_BLUE for a in cat["avg"]],
+                text=[f"{a:.2f}" for a in cat["avg"]], textposition="outside", cliponaxis=False,
+                hovertemplate="%{y}: %{x:.2f} (n=%{customdata})<extra></extra>"))
+            fig.add_vline(x=t_review, line=dict(color=C_MUTED, width=1, dash="dash"))
+            fig.update_layout(height=320)
+            fig.update_xaxes(range=[0, 5.5], gridcolor=C_GRID, zeroline=False)
+            fig.update_yaxes(showgrid=False)
+            show_chart(fig, "kategori")
+        else:
+            st.info("Belum ada kategori dengan ulasan yang cukup pada filter ini.")
+
+st.markdown("<div style='height:1.1rem'></div>", unsafe_allow_html=True)
+
+# ---------------------------------------------------------
+# 9. BARIS 4: SEBARAN CHURN
+# ---------------------------------------------------------
+STATUS_COLOR = {"Berisiko Churn": C_ORANGE, "Loyal": C_BLUE}
+r4l, r4r = st.columns(2)
+
+with r4l:
+    with card("Distribusi Probabilitas Churn", f"Garis putus-putus = ambang {THRESHOLD_CHURN:.1f}"):
+        if len(churn_f):
+            fig = go.Figure()
+            for status, color in STATUS_COLOR.items():
+                sub = churn_f[churn_f["status_churn_prediksi"] == status]
+                fig.add_trace(go.Histogram(x=sub["probabilitas_churn"], name=status, marker_color=color,
+                                           xbins=dict(start=0, end=1, size=0.05)))
+            fig.add_vline(x=THRESHOLD_CHURN, line=dict(color=C_MUTED, width=1, dash="dash"))
+            fig.update_layout(height=320, barmode="stack", bargap=0.05,
+                              legend=dict(orientation="h", y=1.1, x=1, xanchor="right"))
+            fig.update_xaxes(range=[0, 1], showgrid=False, linecolor=C_GRID, title="Probabilitas churn")
+            fig.update_yaxes(gridcolor=C_GRID, zeroline=False, title="Pelanggan")
+            show_chart(fig, "hist")
+        else:
+            st.info("Tidak ada data prediksi untuk filter ini.")
+
+with r4r:
+    with card("Recency vs Monetary per Pelanggan",
+              "Sumbu monetary berskala log; fokus pada pelanggan oranye di kanan-atas"):
+        if len(churn_f):
+            pts = churn_f[churn_f["monetary"] > 0]
+            pts = pts.sample(min(len(pts), 2500), random_state=1)
+            pts = pts.assign(prob=(pts["probabilitas_churn"] * 100).round(0))
+            fig = px.scatter(pts, x="recency", y="monetary", color="status_churn_prediksi",
+                             color_discrete_map=STATUS_COLOR, opacity=0.75, log_y=True,
+                             hover_data={"prob": True, "recency": True, "monetary": ":.0f",
+                                         "status_churn_prediksi": False},
+                             labels={"recency": "Recency (hari)", "monetary": "Monetary (R$)",
+                                     "prob": "Prob. churn (%)"})
+            fig.update_traces(marker=dict(size=6))
+            fig.update_layout(height=320, legend=dict(title=None, orientation="h", y=1.1, x=1, xanchor="right"))
+            fig.update_xaxes(gridcolor=C_GRID, zeroline=False)
+            fig.update_yaxes(gridcolor=C_GRID, zeroline=False)
+            show_chart(fig, "scatter")
+        else:
+            st.info("Tidak ada data pelanggan untuk filter ini.")
+
+st.markdown("<div style='height:1.1rem'></div>", unsafe_allow_html=True)
+
+# ---------------------------------------------------------
+# 10. BARIS 5: DAFTAR RISIKO & EVALUASI MODEL (dari metrics_summary.csv)
+# ---------------------------------------------------------
+r5l, r5r = st.columns([1.3, 1])
+
+with r5l:
+    with card("Prioritas Retensi Pelanggan",
+              "10 pelanggan dengan skor prioritas tertinggi (probabilitas churn × monetary)"):
+        if len(churn_f):
+            def risiko(p):
+                return "Tinggi" if p >= THRESHOLD_HIGH else ("Sedang" if p >= THRESHOLD_CHURN else "Rendah")
+
+            def tindakan(p):
+                if p >= THRESHOLD_HIGH:
+                    return "Voucher retensi (Tim CRM)"
+                if p >= THRESHOLD_CHURN:
+                    return "Email promo personal (Tim Marketing)"
+                return "Pantau berkala (Customer Service)"
+
+            t = churn_f.assign(prioritas=churn_f["probabilitas_churn"] * churn_f["monetary"])
+            t = t.nlargest(10, "prioritas")
+            tbl = pd.DataFrame({
+                "Customer": t["customer_unique_id"].astype(str).str[:8] + "…",
+                "Prob. churn": t["probabilitas_churn"] * 100,
+                "Risiko": t["probabilitas_churn"].map(risiko),
+                "Recency (hari)": t["recency"],
+                "Monetary (R$)": t["monetary"],
+                "Tindakan & penanggung jawab": t["probabilitas_churn"].map(tindakan),
+            })
+            show_table(tbl, "risk", height=390, column_config={
+                "Prob. churn": st.column_config.ProgressColumn(
+                    "Prob. churn", min_value=0, max_value=100, format="%.0f%%"),
+                "Recency (hari)": st.column_config.NumberColumn(format="%d"),
+                "Monetary (R$)": st.column_config.NumberColumn(format="%.0f"),
+            })
+        else:
+            st.info("Tidak ada data prediksi untuk filter ini.")
+
+with r5r:
+    with card("Evaluasi Model (Split 80:20)", "Dibaca langsung dari models/metrics_summary.csv"):
+        if not metrics_df.empty:
+            show_table(metrics_df, "metrics_tbl", height=225)
+        else:
+            st.info("File `models/metrics_summary.csv` belum ditemukan. Letakkan di folder `models/`.")
+
+        # Confusion Matrix KPI 5
+        if len(churn):
+            y_true = churn["target_churn"].values
+            y_pred = (churn["status_churn_prediksi"] == "Berisiko Churn").astype(int).values
+            tn = int(((y_true == 0) & (y_pred == 0)).sum())
+            fp = int(((y_true == 0) & (y_pred == 1)).sum())
+            fn = int(((y_true == 1) & (y_pred == 0)).sum())
+            tp = int(((y_true == 1) & (y_pred == 1)).sum())
+
+            cm_z = [[tn, fp], [fn, tp]]
+            fig_cm = go.Figure(data=go.Heatmap(
+                z=cm_z,
+                x=["Prediksi Loyal", "Prediksi Berisiko"],
+                y=["Aktual Loyal", "Aktual Churn"],
+                text=cm_z,
+                texttemplate="%{text}",
+                textfont=dict(size=14, color="#0F172A"),
+                colorscale=[[0, "#F1F5F9"], [1, "#2563EB"]],
+                showscale=False,
+            ))
+            fig_cm.update_layout(height=180, margin=dict(l=10, r=10, t=10, b=10))
+            show_chart(fig_cm, "cm_kpi5")
