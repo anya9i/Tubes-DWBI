@@ -12,7 +12,7 @@ import streamlit as st
 # ---------------------------------------------------------
 BASE_DIR = Path(__file__).parent
 FILE_DW = BASE_DIR / "dw_retail_olist.csv"
-MODELS_DIR = BASE_DIR / "models"
+MODELS_DIR = BASE_DIR / "models" / "models"
 FILE_MODEL_CHURN = MODELS_DIR / "model_kpi5_churn.joblib"
 FILE_METRICS = MODELS_DIR / "metrics_summary.csv"
 
