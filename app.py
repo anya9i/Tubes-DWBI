@@ -11,11 +11,12 @@ import streamlit as st
 # 0. KONSTANTA (ubah di sini, bukan di tengah kode)
 # ---------------------------------------------------------
 BASE_DIR = Path(__file__).parent
-BASE_DIR = Path(__file__).parent
 FILE_DW = BASE_DIR / "dw_retail_olist.csv"
 
-# Otomatis cari folder models/models/ atau models/
-if (BASE_DIR / "models" / "models" / "metrics_summary.csv").exists():
+# Otomatis gunakan folder models/ atau models/models/
+if (BASE_DIR / "models" / "metrics_summary.csv").exists():
+    MODELS_DIR = BASE_DIR / "models"
+elif (BASE_DIR / "models" / "models" / "metrics_summary.csv").exists():
     MODELS_DIR = BASE_DIR / "models" / "models"
 else:
     MODELS_DIR = BASE_DIR / "models"
@@ -56,12 +57,12 @@ st.set_page_config(
 # ---------------------------------------------------------
 st.markdown("""
 <style>
-    /* Sembunyikan toolbar kanan atas (Share, Star, Edit, GitHub, Menu) */
+    /* Sembunyikan toolbar kanan atas */
     [data-testid="stToolbar"] {
         display: none !important;
         visibility: hidden !important;
     }
-        /* Rapikan tampilan st.expander agar menyatu dengan kartu dashboard */
+    /* Rapikan tampilan st.expander */
     div[data-testid="stExpander"] {
         background-color: #FFFFFF !important;
         border: 1px solid #E2E8F0 !important;
@@ -73,7 +74,7 @@ st.markdown("""
     div[data-testid="stExpander"] summary {
         font-size: 0.82rem !important;
         font-weight: 600 !important;
-        color: #1D4ED8 !important; /* Biru senada judul */
+        color: #1D4ED8 !important;
         padding: 0.55rem 0.9rem !important;
     }
     div[data-testid="stExpander"] summary:hover {
@@ -85,18 +86,17 @@ st.markdown("""
         fill: #1D4ED8 !important;
     }
 
-
-    /* Sembunyikan tombol Manage app di pojok kanan bawah (opsional) */
+    /* Sembunyikan tombol Manage app di pojok kanan bawah */
     [data-testid="manage-app-button"] {
         display: none !important;
     }
 
-    /* Beri jarak atas agar judul "Olist Retail..." tidak tertutup header */
+    /* Jarak atas agar judul tidak tertutup header */
     .block-container {
         padding-top: 2.8rem !important;
     }
 
-    /* Paksa semua teks di sidebar (judul, caption, label slider) jadi gelap */
+    /* Warna teks sidebar */
     section[data-testid="stSidebar"] h1,
     section[data-testid="stSidebar"] h2,
     section[data-testid="stSidebar"] h3,
@@ -107,11 +107,13 @@ st.markdown("""
         color: #1E293B !important;
     }
 
-    /* Perbaiki tampilan kotak filter (Tahun, State, Wilayah) agar ikut terang */
+    /* Kotak filter */
     div[data-baseweb="select"] > div {
         background-color: #FFFFFF !important;
         border-color: #CBD5E1 !important;
+        border-radius: 8px !important;
         color: #0F172A !important;
+        font-size: 0.82rem !important;
     }
     div[data-baseweb="select"] span,
     div[data-baseweb="select"] div,
@@ -120,14 +122,14 @@ st.markdown("""
         fill: #0F172A !important;
     }
 
-    /* Perbaiki label kecil di atas filter */
+    /* Label kecil di atas filter */
     div[data-testid="stSelectbox"] label p {
         color: #475569 !important;
         font-size: 0.78rem !important;
         font-weight: 600 !important;
     }
 
-    /* Perbaiki warna background inline code di subtitle agar tidak hitam */
+    /* Inline code di subtitle */
     .dash-subtitle code {
         background-color: #F1F5F9 !important;
         color: #991B1B !important;
@@ -152,15 +154,14 @@ st.markdown("""
         border-right: 1px solid #E2E8F0;
     }
 
-        .dash-title {
+    .dash-title {
         font-size: 1.75rem;
         font-weight: 800;
-        color: #1D4ED8;   /* Biru (atau #2563EB biar senada dengan warna grafik) */
+        color: #1D4ED8;
         margin-bottom: 0.2rem;
         letter-spacing: -0.02em;
         line-height: 1.25;
     }
-
     .dash-subtitle {
         font-size: 0.86rem;
         color: #475569;
@@ -267,19 +268,6 @@ st.markdown("""
         color: #64748B;
         margin-bottom: 0.55rem;
     }
-
-    div[data-baseweb="select"] > div {
-        background-color: #FFFFFF !important;
-        border-color: #CBD5E1 !important;
-        border-radius: 8px !important;
-        color: #0F172A !important;
-        font-size: 0.82rem !important;
-    }
-    div[data-testid="stSelectbox"] label p {
-        color: #475569;
-        font-size: 0.75rem;
-        font-weight: 600;
-    }
 </style>
 """, unsafe_allow_html=True)
 
@@ -296,7 +284,6 @@ def read_csv_flex(path: Path) -> pd.DataFrame:
 
 
 def show_chart(fig, key):
-    # Margin diperluas & automargin=True agar label sumbu dan teks luar bar tidak terpotong
     fig.update_layout(
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
@@ -408,15 +395,23 @@ def load_data():
     cust["is_repeat"] = cust[["total_transaksi", "order_terlihat"]].max(axis=1) > 1
     cust["target_churn"] = cust["status_churn"].isin(["Churn", "At Risk"]).astype(int)
 
-    # Prediksi live KPI 5 menggunakan model_kpi5_churn.joblib (jika tersedia)
+    # Prediksi live KPI 5 menggunakan model_kpi5_churn.joblib (jika tersedia & kompatibel)
     churn_df = cust.copy()
+    loaded_ok = False
     if FILE_MODEL_CHURN.exists():
-        pipe_churn = joblib.load(FILE_MODEL_CHURN)
-        X_churn = churn_df[["monetary", "avg_review", "on_time_rate", "total_transaksi", "state", "klasifikasi_wilayah"]]
-        probs = pipe_churn.predict_proba(X_churn)[:, 1]
-        churn_df["probabilitas_churn"] = probs
-        churn_df["status_churn_prediksi"] = np.where(probs >= THRESHOLD_CHURN, "Berisiko Churn", "Loyal")
-    else:
+        try:
+            pipe_churn = joblib.load(FILE_MODEL_CHURN)
+            X_churn = churn_df[
+                ["monetary", "avg_review", "on_time_rate", "total_transaksi", "state", "klasifikasi_wilayah"]
+            ]
+            probs = pipe_churn.predict_proba(X_churn)[:, 1]
+            churn_df["probabilitas_churn"] = probs
+            churn_df["status_churn_prediksi"] = np.where(probs >= THRESHOLD_CHURN, "Berisiko Churn", "Loyal")
+            loaded_ok = True
+        except Exception:
+            loaded_ok = False
+
+    if not loaded_ok:
         churn_df["probabilitas_churn"] = churn_df["target_churn"].astype(float)
         churn_df["status_churn_prediksi"] = np.where(
             churn_df["target_churn"] == 1, "Berisiko Churn", "Loyal"
@@ -473,7 +468,7 @@ with st.expander("Atur Target KPI", expanded=False):
             help="Ambang batas: geser ≤ 4.08 (4.05 atau 4.00) untuk simulasi status TERCAPAI (hijau).",
         )
         st.caption("ℹ️ Aktual: **4.08** (hijau jika ≤ **4.08**)")
-    
+
     with sc3:
         t_ontime = st.slider(
             "Min On-Time (%)",
@@ -639,150 +634,4 @@ with r3l:
                 text=[f"{r:.1f}%" for r in s["rate"]], textposition="middle right",
                 textfont=dict(color=C_TEXT),
                 hovertemplate="%{y}: %{x:.1f}% (n=%{customdata})<extra></extra>"))
-            fig.add_vline(x=t_ontime, line=dict(color=C_MUTED, width=1, dash="dash"))
-            lo = max(0, float(s["rate"].min()) - 8)
-            fig.update_layout(height=320)
-            fig.update_xaxes(range=[lo, 108], gridcolor=C_GRID, zeroline=False, ticksuffix="%")
-            fig.update_yaxes(showgrid=False, type="category")
-            show_chart(fig, "state")
-        else:
-            st.info("Belum ada state dengan pesanan yang cukup pada filter ini.")
-
-with r3r:
-    with card("Kategori Produk dengan Skor Ulasan Terendah",
-              f"8 kategori terendah (min. {MIN_ORDERS_GROUP} ulasan); oranye = di bawah target"):
-        ids_set = set(orders_f["order_id"])
-        cat = order_cat[order_cat["order_id"].isin(ids_set)].dropna(subset=["skor_ulasan", "kategori_produk"])
-        cat = (cat.groupby("kategori_produk").agg(avg=("skor_ulasan", "mean"), n=("skor_ulasan", "size"))
-               .reset_index())
-        cat = cat[cat["n"] >= MIN_ORDERS_GROUP].nsmallest(8, "avg").sort_values("avg", ascending=False)
-        if len(cat):
-            fig = go.Figure(go.Bar(
-                x=cat["avg"], y=cat["kategori_produk"], orientation="h", customdata=cat["n"],
-                marker_color=[C_ORANGE if a < t_review else C_BLUE for a in cat["avg"]],
-                text=[f"{a:.2f}" for a in cat["avg"]], textposition="outside", cliponaxis=False,
-                hovertemplate="%{y}: %{x:.2f} (n=%{customdata})<extra></extra>"))
-            fig.add_vline(x=t_review, line=dict(color=C_MUTED, width=1, dash="dash"))
-            fig.update_layout(height=320)
-            fig.update_xaxes(range=[0, 5.5], gridcolor=C_GRID, zeroline=False)
-            fig.update_yaxes(showgrid=False)
-            show_chart(fig, "kategori")
-        else:
-            st.info("Belum ada kategori dengan ulasan yang cukup pada filter ini.")
-
-st.markdown("<div style='height:1.1rem'></div>", unsafe_allow_html=True)
-
-# ---------------------------------------------------------
-# 9. BARIS 4: SEBARAN CHURN
-# ---------------------------------------------------------
-STATUS_COLOR = {"Berisiko Churn": C_ORANGE, "Loyal": C_BLUE}
-r4l, r4r = st.columns(2)
-
-with r4l:
-    with card("Distribusi Probabilitas Churn", f"Garis putus-putus = ambang {THRESHOLD_CHURN:.1f}"):
-        if len(churn_f):
-            fig = go.Figure()
-            for status, color in STATUS_COLOR.items():
-                sub = churn_f[churn_f["status_churn_prediksi"] == status]
-                fig.add_trace(go.Histogram(x=sub["probabilitas_churn"], name=status, marker_color=color,
-                                           xbins=dict(start=0, end=1, size=0.05)))
-            fig.add_vline(x=THRESHOLD_CHURN, line=dict(color=C_MUTED, width=1, dash="dash"))
-            fig.update_layout(height=320, barmode="stack", bargap=0.05,
-                              legend=dict(orientation="h", y=1.1, x=1, xanchor="right"))
-            fig.update_xaxes(range=[0, 1], showgrid=False, linecolor=C_GRID, title="Probabilitas churn")
-            fig.update_yaxes(gridcolor=C_GRID, zeroline=False, title="Pelanggan")
-            show_chart(fig, "hist")
-        else:
-            st.info("Tidak ada data prediksi untuk filter ini.")
-
-with r4r:
-    with card("Recency vs Monetary per Pelanggan",
-              "Sumbu monetary berskala log; fokus pada pelanggan oranye di kanan-atas"):
-        if len(churn_f):
-            pts = churn_f[churn_f["monetary"] > 0]
-            pts = pts.sample(min(len(pts), 2500), random_state=1)
-            pts = pts.assign(prob=(pts["probabilitas_churn"] * 100).round(0))
-            fig = px.scatter(pts, x="recency", y="monetary", color="status_churn_prediksi",
-                             color_discrete_map=STATUS_COLOR, opacity=0.75, log_y=True,
-                             hover_data={"prob": True, "recency": True, "monetary": ":.0f",
-                                         "status_churn_prediksi": False},
-                             labels={"recency": "Recency (hari)", "monetary": "Monetary (R$)",
-                                     "prob": "Prob. churn (%)"})
-            fig.update_traces(marker=dict(size=6))
-            fig.update_layout(height=320, legend=dict(title=None, orientation="h", y=1.1, x=1, xanchor="right"))
-            fig.update_xaxes(gridcolor=C_GRID, zeroline=False)
-            fig.update_yaxes(gridcolor=C_GRID, zeroline=False)
-            show_chart(fig, "scatter")
-        else:
-            st.info("Tidak ada data pelanggan untuk filter ini.")
-
-st.markdown("<div style='height:1.1rem'></div>", unsafe_allow_html=True)
-
-# ---------------------------------------------------------
-# 10. BARIS 5: DAFTAR RISIKO & EVALUASI MODEL (dari metrics_summary.csv)
-# ---------------------------------------------------------
-r5l, r5r = st.columns([1.3, 1])
-
-with r5l:
-    with card("Prioritas Retensi Pelanggan",
-              "10 pelanggan dengan skor prioritas tertinggi (probabilitas churn × monetary)"):
-        if len(churn_f):
-            def risiko(p):
-                return "Tinggi" if p >= THRESHOLD_HIGH else ("Sedang" if p >= THRESHOLD_CHURN else "Rendah")
-
-            def tindakan(p):
-                if p >= THRESHOLD_HIGH:
-                    return "Voucher retensi (Tim CRM)"
-                if p >= THRESHOLD_CHURN:
-                    return "Email promo personal (Tim Marketing)"
-                return "Pantau berkala (Customer Service)"
-
-            t = churn_f.assign(prioritas=churn_f["probabilitas_churn"] * churn_f["monetary"])
-            t = t.nlargest(10, "prioritas")
-            tbl = pd.DataFrame({
-                "Customer": t["customer_unique_id"].astype(str).str[:8] + "…",
-                "Prob. churn": t["probabilitas_churn"] * 100,
-                "Risiko": t["probabilitas_churn"].map(risiko),
-                "Recency (hari)": t["recency"],
-                "Monetary (R$)": t["monetary"],
-                "Tindakan & penanggung jawab": t["probabilitas_churn"].map(tindakan),
-            })
-            show_table(tbl, "risk", height=390, column_config={
-                "Prob. churn": st.column_config.ProgressColumn(
-                    "Prob. churn", min_value=0, max_value=100, format="%.0f%%"),
-                "Recency (hari)": st.column_config.NumberColumn(format="%d"),
-                "Monetary (R$)": st.column_config.NumberColumn(format="%.0f"),
-            })
-        else:
-            st.info("Tidak ada data prediksi untuk filter ini.")
-
-with r5r:
-    with card("Evaluasi Model (Split 80:20)", "Dibaca langsung dari models/metrics_summary.csv"):
-        if not metrics_df.empty:
-            show_table(metrics_df, "metrics_tbl", height=225)
-        else:
-            st.info("File `models/metrics_summary.csv` belum ditemukan. Letakkan di folder `models/`.")
-
-        # Confusion Matrix KPI 5
-        if len(churn):
-            y = churn["target_churn"].astype(int)
-            p = (churn["status_churn_prediksi"] == "Berisiko Churn").astype(int)
-            tp, tn = int(((y == 1) & (p == 1)).sum()), int(((y == 0) & (p == 0)).sum())
-            fp, fn = int(((y == 0) & (p == 1)).sum()), int(((y == 1) & (p == 0)).sum())
-
-            fig = go.Figure(go.Heatmap(
-                z=[[fn, tp], [tn, fp]],
-                x=["Prediksi Loyal", "Prediksi Berisiko"],
-                y=["Aktual Churn", "Aktual Loyal"],
-                colorscale=[[0, "#EFF6FF"], [1, C_BLUE]],
-                showscale=False,
-                text=[[fn, tp], [tn, fp]],
-                texttemplate="%{text}",
-                textfont=dict(size=14, color="#0F172A"),
-                xgap=3, ygap=3,
-                hovertemplate="%{y} / %{x}: %{z}<extra></extra>"
-            ))
-            fig.update_layout(height=180)
-            fig.update_yaxes(autorange="reversed", showgrid=False)
-            fig.update_xaxes(showgrid=False)
-            show_chart(fig, "cm")
+            fig.add_vline(x=t_ontime, line=dict(color=C_
