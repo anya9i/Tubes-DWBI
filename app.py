@@ -11,8 +11,15 @@ import streamlit as st
 # 0. KONSTANTA (ubah di sini, bukan di tengah kode)
 # ---------------------------------------------------------
 BASE_DIR = Path(__file__).parent
+BASE_DIR = Path(__file__).parent
 FILE_DW = BASE_DIR / "dw_retail_olist.csv"
-MODELS_DIR = BASE_DIR / "models" / "models"
+
+# Otomatis cari folder models/models/ atau models/
+if (BASE_DIR / "models" / "models" / "metrics_summary.csv").exists():
+    MODELS_DIR = BASE_DIR / "models" / "models"
+else:
+    MODELS_DIR = BASE_DIR / "models"
+
 FILE_MODEL_CHURN = MODELS_DIR / "model_kpi5_churn.joblib"
 FILE_METRICS = MODELS_DIR / "metrics_summary.csv"
 
