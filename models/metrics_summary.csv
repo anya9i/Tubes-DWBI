@@ -1,0 +1,6 @@
+kpi,type,accuracy,precision,recall,f1_score,mae,rmse,r2
+kpi1_csat,classification,0.8218,0.8456,0.9403,0.8905,,,
+kpi2_review,regression,,,,,0.8915,1.1741,0.283
+kpi3_ontime,classification,0.7257,0.9457,0.7485,0.8356,,,
+kpi4_repeat,classification,0.7753,0.0,0.0,0.0,,,
+kpi5_churn,classification,0.6236,0.9252,0.6266,0.7472,,,
